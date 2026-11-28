@@ -34,6 +34,7 @@ import {
   isWeb,
   ppVal,
   getFetchProxyOptions,
+  escapeHtml,
 } from "../utils.js";
 import { available_languages } from "../models/config.js";
 import vm2Pkg from "vm2";
@@ -2394,8 +2395,15 @@ export default {
     configFormOptions: {
       formStyle: "vert",
     },
-    configFields: async ({ table, when_trigger, mode }: any) => {
+    configFields: async ({ table, when_trigger, mode, event_type }: any) => {
       const fields = table ? table.getFields().map((f: Field) => f.name) : [];
+      // variables a workflow gets from the event that started it
+      const eventFields =
+        mode === "workflow"
+          ? Trigger.eventPayloadFields(event_type).map((f) =>
+              escapeHtml(f.name)
+            )
+          : [];
       const vars = [
         ...(table ? ["row"] : []),
         "user",
@@ -2424,6 +2432,7 @@ export default {
         ),
         ...(table ? ["table"] : []),
         ...fields,
+        ...eventFields,
       ]
         .map((f) => code(f))
         .join(", ");
@@ -2448,6 +2457,7 @@ export default {
             table: table?.name || undefined,
             user: has_user,
             workflow: mode === "workflow",
+            event_type: eventFields.length ? event_type : undefined,
             nojoins: true,
           },
           class: `validate-statements strip-types ${mode !== "workflow" ? "enlarge-in-card" : ""}`,

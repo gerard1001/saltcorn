@@ -561,6 +561,9 @@ const innerField =
             compact: (hdr.attributes || {}).compact ? "yes" : false,
             user: (hdr.attributes || {}).user ? "yes" : false,
             workflow: (hdr.attributes || {}).workflow ? "yes" : false,
+            eventType: (hdr.attributes || {}).event_type
+              ? text_attr((hdr.attributes || {}).event_type)
+              : false,
             nojoins: (hdr.attributes || {}).nojoins ? "yes" : false,
             class: `to-code form-control ${validClass} ${hdr.class || ""}`,
             ...(maybe_disabled

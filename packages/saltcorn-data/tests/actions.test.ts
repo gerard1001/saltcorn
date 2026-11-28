@@ -580,6 +580,83 @@ describe("run_js_code", () => {
   });
 });
 
+describe("Event payload variables", () => {
+  beforeAll(() => {
+    getState()!.registerPlugin("mock_whatsapp", {
+      sc_plugin_api_version: 1,
+      eventTypes: {
+        WhatsAppMessage: {
+          hasChannel: true,
+          payload: {
+            from: { type: "String", description: "Sender phone number" },
+            to: { type: "String" },
+            media: { tstype: "{url: string}" },
+          },
+        },
+        WhatsAppStatus: { hasChannel: false },
+      },
+    });
+  });
+  it("lists the declared payload fields in order", () => {
+    expect(Trigger.eventPayloadFields("WhatsAppMessage")).toEqual([
+      {
+        name: "from",
+        type: "String",
+        tstype: undefined,
+        description: "Sender phone number",
+      },
+      { name: "to", type: "String", tstype: undefined, description: undefined },
+      {
+        name: "media",
+        type: undefined,
+        tstype: "{url: string}",
+        description: undefined,
+      },
+    ]);
+  });
+  it("is empty for events that declare no payload", () => {
+    expect(Trigger.eventPayloadFields("WhatsAppStatus")).toEqual([]);
+    expect(Trigger.eventPayloadFields("Insert")).toEqual([]);
+    expect(Trigger.eventPayloadFields("NoSuchEvent")).toEqual([]);
+    expect(Trigger.eventPayloadFields(undefined)).toEqual([]);
+    expect(Trigger.eventPayloadFields(null)).toEqual([]);
+  });
+  it("ignores inherited object properties as event names", () => {
+    expect(Trigger.eventPayloadFields("__proto__")).toEqual([]);
+    expect(Trigger.eventPayloadFields("constructor")).toEqual([]);
+  });
+  it("shows the payload variables in run_js_code in a workflow", async () => {
+    const fields = await run_js_code.configFields({
+      mode: "workflow",
+      event_type: "WhatsAppMessage",
+    });
+    const codeField = fields.find((f: any) => f.name === "code");
+    expect(codeField!.attributes!.event_type).toBe("WhatsAppMessage");
+    const scope = fields.find(
+      (f: any) =>
+        f.input_type === "section_header" && f.showIf?.run_where === "Server"
+    );
+    expect(scope!.sublabel).toContain("<code>from</code>");
+    expect(scope!.sublabel).toContain("<code>media</code>");
+  });
+  it("leaves run_js_code alone outside workflows and for other events", async () => {
+    for (const opts of [
+      { event_type: "WhatsAppMessage" },
+      { mode: "workflow", event_type: "WhatsAppStatus" },
+      { mode: "workflow" },
+    ]) {
+      const fields = await run_js_code.configFields(opts);
+      const codeField = fields.find((f: any) => f.name === "code");
+      expect(codeField!.attributes!.event_type).toBeUndefined();
+      const scope = fields.find(
+        (f: any) =>
+          f.input_type === "section_header" && f.showIf?.run_where === "Server"
+      );
+      expect(scope!.sublabel).not.toContain("<code>from</code>");
+    }
+  });
+});
+
 // Trigger.emitEvent is fire-and-forget: it works off a setTimeout and does not
 // await the EventLog write. Poll for the expected number of log rows rather
 // than sleeping a fixed time, which a slow database driver will overrun. On

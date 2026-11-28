@@ -62,6 +62,7 @@ import {
   domReady,
   button,
   table,
+  thead,
   tbody,
   tr,
   td,
@@ -1002,6 +1003,22 @@ router.post(
   })
 );
 
+/**
+ * List the payload variables an event declares, for help text
+ * @param fields from Trigger.eventPayloadFields
+ */
+const eventPayloadFieldsList = (fields: any[]) =>
+  ul(
+    { class: "mb-0" },
+    fields.map((f: any) =>
+      li(
+        code(escapeHtml(f.name)),
+        f.type || f.tstype ? ` (${escapeHtml(f.type || f.tstype)})` : "",
+        f.description ? `: ${text(f.description)}` : ""
+      )
+    )
+  );
+
 const getWorkflowStepForm = async (
   trigger: any,
   req: Req,
@@ -1027,6 +1044,7 @@ const getWorkflowStepForm = async (
     try {
       const cfgFields = await getActionConfigFields(action, table, {
         mode: "workflow",
+        event_type: trigger.when_trigger,
         req,
       });
 
@@ -1105,10 +1123,23 @@ const getWorkflowStepForm = async (
     ...(await WorkflowStep.builtInActionConfigFields({ trigger }))
   );
 
+  const eventFields = Trigger.eventPayloadFields(trigger.when_trigger);
   const form = new Form({
     action: addOnDoneRedirect(`/actions/stepedit/${trigger.id}`, req),
     noSubmitButton: true,
     fields: [
+      ...(eventFields.length
+        ? [
+            {
+              input_type: "section_header",
+              label: req.__(
+                "Variables from the %s event",
+                trigger.when_trigger
+              ),
+              sublabel: eventPayloadFieldsList(eventFields),
+            },
+          ]
+        : []),
       {
         input_type: "section_header",
         label: req.__("Step settings"),
@@ -2536,6 +2567,36 @@ router.get(
       )
     );
 
+    // variables the run got from the event that started it
+    const eventFields = trigger
+      ? Trigger.eventPayloadFields(trigger.when_trigger)
+      : [];
+    const eventVarValue = (v: any) =>
+      typeof v === "undefined"
+        ? span({ class: "text-muted" }, req.__("not set"))
+        : code(escapeHtml(typeof v === "string" ? v : JSON.stringify(v)));
+    const event_vars_table = table(
+      { class: "table table-condensed w-unset" },
+      thead(
+        tr(
+          th(req.__("Variable")),
+          th(req.__("Type")),
+          th(req.__("Description")),
+          th(req.__("Value"))
+        )
+      ),
+      tbody(
+        eventFields.map((f: any) =>
+          tr(
+            td(code(escapeHtml(f.name))),
+            td(escapeHtml(f.type || f.tstype || "")),
+            td(f.description ? text(f.description) : ""),
+            td(eventVarValue(run.context?.[f.name]))
+          )
+        )
+      )
+    );
+
     send_events_page({
       res,
       req,
@@ -2583,6 +2644,24 @@ router.get(
                 )
               ) + post_delete_btn("/actions/delete-run/" + run.id, req),
           },
+          ...(eventFields.length
+            ? [
+                {
+                  type: "card",
+                  title: req.__(
+                    "Variables from the %s event",
+                    trigger.when_trigger
+                  ),
+                  contents:
+                    p(
+                      { class: "text-muted" },
+                      req.__(
+                        "Values are as they are now in the run context. Steps may have changed them since the event was received."
+                      )
+                    ) + event_vars_table,
+                },
+              ]
+            : []),
           ...(traces.length
             ? [
                 {

@@ -2200,10 +2200,13 @@ function enable_monaco(codes, f) {
   const isWorkflow = codes
     .find((c) => c.getAttribute("workflow"))
     ?.getAttribute?.("workflow");
+  const eventType = codes
+    .find((c) => c.getAttribute("eventType"))
+    ?.getAttribute?.("eventType");
   const codepage = $(textarea).attr("codepage");
 
   $.ajax({
-    url: `/admin/ts-declares?${tableName ? `table=${tableName}` : ""}&${hasUser ? `user=${hasUser}` : ""}&${codepage ? `codepage=${codepage}` : ""}&${isWorkflow ? `workflow=${isWorkflow}` : ""}&${nojoins ? `nojoins=${nojoins}` : ""}`,
+    url: `/admin/ts-declares?${tableName ? `table=${tableName}` : ""}&${hasUser ? `user=${hasUser}` : ""}&${codepage ? `codepage=${codepage}` : ""}&${isWorkflow ? `workflow=${isWorkflow}` : ""}&${isWorkflow && eventType ? `event_type=${encodeURIComponent(eventType)}` : ""}&${nojoins ? `nojoins=${nojoins}` : ""}`,
     success: (ds) => {
       $.ajax({
         url: `/static_assets/${_sc_version_tag}/monaco/loader.js`,

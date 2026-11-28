@@ -61,6 +61,7 @@ import {
   AuthorizeAccessPageHook,
   AuthorizeAccessTriggerHook,
   AuthorizeAccessApiHook,
+  EventTypeSpec,
 } from "@saltcorn/types/base_types";
 import { GenObj, Type } from "@saltcorn/types/common_types";
 import type { ConfigTypes, SingleConfig } from "../models/config.js";
@@ -219,7 +220,7 @@ class State {
   plugin_module_names: any;
   plugin_routes: Record<string, Array<PluginRoute>>;
   routesChangedCb?: Function;
-  eventTypes: Record<string, { hasChannel: boolean; name?: string }>;
+  eventTypes: Record<string, EventTypeSpec>;
   fonts: Record<string, string>;
   iconSet: Set<string>;
   layouts: Record<string, PluginLayout>;
@@ -1129,7 +1130,7 @@ class State {
       this.actions[k] = v as Action;
     });
     Object.entries(withCfg("eventTypes", {})).forEach(([k, v]) => {
-      this.eventTypes[k] = v as { hasChannel: boolean };
+      this.eventTypes[k] = v as EventTypeSpec;
     });
     Object.entries(withCfg("fonts", {})).forEach(([k, v]) => {
       this.fonts[k] = v as string;

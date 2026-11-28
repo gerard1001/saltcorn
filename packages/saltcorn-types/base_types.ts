@@ -748,6 +748,23 @@ export type AuthorizeAccessApiHook = (
   user: any
 ) => AuthorizeAccessHookReturn;
 
+/** One variable an event type declares in its payload */
+export type EventPayloadField = {
+  /** Saltcorn type name, e.g. "String", "Integer", "Date" */
+  type?: string;
+  /** TypeScript type for editor autocomplete; overrides type */
+  tstype?: string;
+  description?: string;
+};
+
+/** An event type a plugin (or a custom event) can emit */
+export type EventTypeSpec = {
+  hasChannel: boolean;
+  name?: string;
+  /** Payload variables, keyed by name, which a workflow started by this event has in its context */
+  payload?: Record<string, EventPayloadField>;
+};
+
 type PluginFacilities = {
   headers?: Array<Header>;
   functions?: Record<string, PluginFunction | Function> | Function;
@@ -758,7 +775,7 @@ type PluginFacilities = {
     | ((cfg: any) => Array<ViewTemplate>)
     | Record<string, ViewTemplate>;
   actions?: Record<string, Action>;
-  eventTypes?: Record<string, { hasChannel: boolean }>;
+  eventTypes?: Record<string, EventTypeSpec>;
   fieldviews?: Record<string, GenObj>;
   routes?: Array<{
     url: string;

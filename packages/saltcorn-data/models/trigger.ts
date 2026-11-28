@@ -29,7 +29,7 @@ import Crash from "./crash.js";
 import type Tag from "./tag.js";
 import { AbstractTag } from "@saltcorn/types/model-abstracts/abstract_tag";
 import User from "./user.js";
-import type { Action } from "@saltcorn/types/base_types";
+import type { Action, EventPayloadField } from "@saltcorn/types/base_types";
 
 declare const saltcorn: any;
 
@@ -705,6 +705,30 @@ class Trigger implements AbstractTrigger {
       "AppChange",
       ...Object.keys(getState()!.eventTypes),
     ];
+  }
+
+  /**
+   * Payload variables an event type declares, e.g. a plugin event
+   * fired by an incoming webhook. A workflow started by the event has
+   * these variables in its context. Empty if the event type declares none
+   * @param eventType the trigger's when_trigger
+   */
+  static eventPayloadFields(
+    eventType?: string | null
+  ): Array<EventPayloadField & { name: string }> {
+    const eventTypes = getState()?.eventTypes || {};
+    if (
+      !eventType ||
+      !Object.prototype.hasOwnProperty.call(eventTypes, eventType)
+    )
+      return [];
+    const payload = eventTypes[eventType]?.payload;
+    if (!payload || typeof payload !== "object") return [];
+    return Object.entries(payload).map(([name, spec]) => {
+      const { type, tstype, description } =
+        spec && typeof spec === "object" ? spec : ({} as EventPayloadField);
+      return { name, type, tstype, description };
+    });
   }
 
   /**

@@ -6184,8 +6184,20 @@ async function refreshSystemCache(entities?: "codepages" | "tables" | "views" | 
       );
     }
 
+    // variables a workflow gets from the event that started it
+    const eventFields =
+      req.query.workflow && typeof req.query.event_type === "string"
+        ? Trigger.eventPayloadFields(req.query.event_type)
+        : [];
+    const eventFieldTsType = (f: any) => f.tstype || scTypeToTsType(f.type);
     if (req.query.workflow) {
-      ds.push(`declare const row: Row;`);
+      if (eventFields.length)
+        ds.push(`declare const row: Row & {
+         ${eventFields
+           .map((f) => `${JSON.stringify(f.name)}: ${eventFieldTsType(f)};`)
+           .join("\n")}
+      };`);
+      else ds.push(`declare const row: Row;`);
     } else if (req.query.table) {
       const table = Table.findOne(req.query.table)!;
       if (table) {
@@ -6286,6 +6298,26 @@ async function refreshSystemCache(entities?: "codepages" | "tables" | "views" | 
           .join("\n")}
         }`
       );
+    }
+    // the context is also spread into scope, so payload variables can be
+    // used directly. Skip any name that is not an identifier or is already
+    // declared, as redeclaring it would break the declarations
+    const reservedWords = new Set(
+      "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with await implements interface let package private protected public static yield".split(
+        " "
+      )
+    );
+    for (const f of eventFields) {
+      if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(f.name)) continue;
+      if (reservedWords.has(f.name)) continue;
+      const nm = f.name.replace(/\$/g, "\\$");
+      // declarations start a line; comments in the lib files do not count
+      const declared = new RegExp(
+        `^\\s*(export\\s+)?(declare\\s+)?(async\\s+)?(const|let|var|function|class)\\s+${nm}(?![A-Za-z0-9_$])`,
+        "m"
+      );
+      if (ds.some((d) => declared.test(d))) continue;
+      ds.push(`declare const ${f.name}: ${eventFieldTsType(f)};`);
     }
     //fs.writeFileSync("/tmp/tsdecls.ts", ds.join("\n"));
     res.send(ds.join("\n"));
